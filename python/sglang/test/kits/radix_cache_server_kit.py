@@ -6,30 +6,48 @@ import requests
 def gen_radix_tree(num_nodes=400, chunk_len=256):
     num0 = num_nodes // 2
     num1 = num_nodes - num0
-    nodes = [{"input_ids": [37] * 117, "decode_len": 217}]
+    base_input_ids = [37] * 117
+    # Preallocate nodes for slightly better cache locality (and remove repeated attribute lookups)
+    nodes = [{"input_ids": base_input_ids, "decode_len": 217}]
+    extend = nodes.append
+    randint = random.randint
+    choice = random.choice
+
+    # Preallocate the list multiplication for [token_id]*unique_len via a direct construction to avoid slow list concat in inner loop:
     for _ in range(num0):
-        parent = random.choice(nodes)
-        unique_len = random.randint(0, chunk_len)
-        decode_len = random.randint(0, chunk_len)
-        token_id = random.randint(0, 32000)
+        parent = choice(nodes)
+        parent_ids = parent["input_ids"]
+        unique_len = randint(0, chunk_len)
+        decode_len = randint(0, chunk_len)
+        token_id = randint(0, 32000)
+        if unique_len > 0:
+            child_input_ids = parent_ids + [token_id] * unique_len
+        else:
+            child_input_ids = parent_ids
         child = {
-            "input_ids": parent["input_ids"] + [token_id] * unique_len,
+            "input_ids": child_input_ids,
             "decode_len": decode_len,
         }
-        nodes.append(child)
+        extend(child)
+
 
     while num1 > 0:
-        num_branch = random.randint(1, min(num1, 10))
-        parent = random.choice(nodes)
+        num_branch = randint(1, min(num1, 10))
+        parent = choice(nodes)
+        parent_ids = parent["input_ids"]
         for _ in range(num_branch):
-            unique_len = random.randint(0, chunk_len)
-            decode_len = random.randint(0, chunk_len)
-            token_id = random.randint(0, 32000)
+            unique_len = randint(0, chunk_len)
+            decode_len = randint(0, chunk_len)
+            token_id = randint(0, 32000)
+            if unique_len > 0:
+                child_input_ids = parent_ids + [token_id] * unique_len
+            else:
+                child_input_ids = parent_ids
             child = {
-                "input_ids": parent["input_ids"] + [token_id] * unique_len,
+                "input_ids": child_input_ids,
                 "decode_len": decode_len,
             }
-            nodes.append(child)
+            extend(child)
 
         num1 -= num_branch
 
